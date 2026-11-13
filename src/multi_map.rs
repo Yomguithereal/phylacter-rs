@@ -2,7 +2,7 @@ use std::collections::{
     hash_map::{Entry, RandomState},
     HashMap,
 };
-use std::hash::Hash;
+use std::hash::{BuildHasher, Hash};
 use std::num::NonZeroUsize;
 
 #[derive(Debug, Clone)]
@@ -49,10 +49,6 @@ impl<K, V> LinkedMultiHashMap<K, V> {
             nodes: Vec::with_capacity(capacity),
         }
     }
-
-    pub fn keys(&self) -> impl Iterator<Item = &K> {
-        self.map.keys()
-    }
 }
 
 pub struct GetIter<'s, V> {
@@ -79,7 +75,11 @@ impl<'s, V> Iterator for GetIter<'s, V> {
     }
 }
 
-impl<K: Eq + Hash, V> LinkedMultiHashMap<K, V> {
+impl<K: Eq + Hash, V, S: BuildHasher> LinkedMultiHashMap<K, V, S> {
+    pub fn reserve(&mut self, additional: usize) {
+        self.map.reserve(additional);
+    }
+
     pub fn insert(&mut self, key: K, value: V) {
         let len = self.nodes.len();
 
@@ -99,6 +99,11 @@ impl<K: Eq + Hash, V> LinkedMultiHashMap<K, V> {
                 self.nodes.push(Node::new(value));
             }
         };
+    }
+
+    #[inline]
+    pub fn keys(&self) -> impl Iterator<Item = &K> {
+        self.map.keys()
     }
 
     #[inline]
