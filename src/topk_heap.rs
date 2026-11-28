@@ -4,6 +4,8 @@ use std::collections::BinaryHeap;
 use crate::cmp::Arbitrary;
 
 /// A specialized heap, logically reversed, that can be used to store top k items.
+///
+/// Note that item order is unstable.
 #[derive(Clone, Debug)]
 pub struct TopKHeapMap<T, V> {
     k: usize,
@@ -27,6 +29,16 @@ impl<T: Ord, V> TopKHeapMap<T, V> {
     }
 
     #[inline]
+    pub fn len(&self) -> usize {
+        self.heap.len()
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.heap.is_empty()
+    }
+
+    #[inline]
     pub fn clear(&mut self) {
         self.heap.clear();
     }
@@ -39,10 +51,10 @@ impl<T: Ord, V> TopKHeapMap<T, V> {
 
             return true;
         } else {
-            let mut worst_item = heap.peek_mut().unwrap();
+            let mut worst = heap.peek_mut().unwrap();
 
-            if item > worst_item.0 .0 {
-                *worst_item = (Reverse(item), Arbitrary(value));
+            if item > worst.0 .0 {
+                *worst = (Reverse(item), Arbitrary(value));
                 return true;
             }
         }
@@ -61,10 +73,10 @@ impl<T: Ord, V> TopKHeapMap<T, V> {
 
             return true;
         } else {
-            let mut worst_item = heap.peek_mut().unwrap();
+            let mut worst = heap.peek_mut().unwrap();
 
-            if item > worst_item.0 .0 {
-                *worst_item = (Reverse(item), Arbitrary(callback()));
+            if item > worst.0 .0 {
+                *worst = (Reverse(item), Arbitrary(callback()));
                 return true;
             }
         }
@@ -110,11 +122,11 @@ impl<T: Ord, V: Clone> TopKHeapMap<T, V> {
 
             return true;
         } else {
-            let mut worst_item = heap.peek_mut().unwrap();
+            let mut worst = heap.peek_mut().unwrap();
 
-            if item > worst_item.0 .0 {
-                worst_item.0 = Reverse(item);
-                value.clone_into(&mut worst_item.1 .0);
+            if item > worst.0 .0 {
+                worst.0 = Reverse(item);
+                value.clone_into(&mut worst.1 .0);
                 return true;
             }
         }
@@ -125,6 +137,11 @@ impl<T: Ord, V: Clone> TopKHeapMap<T, V> {
 
 /// A specialized heap, logically reversed, that can be used to store top k items,
 /// while optionally keeping track of ties for last.
+///
+/// This heap tracks ties in a separate allocation rather than in the heap directly
+/// to avoid a O(n * log n) worst case.
+///
+/// Note that item order, in ties or not, is unstable.
 #[derive(Clone, Debug)]
 pub struct TopKHeapMapWithTies<T, V> {
     k: usize,
@@ -155,6 +172,11 @@ impl<T: Ord, V> TopKHeapMapWithTies<T, V> {
     }
 
     #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    #[inline]
     pub fn clear(&mut self) {
         self.heap.clear();
 
@@ -174,37 +196,32 @@ impl<T: Ord, V> TopKHeapMapWithTies<T, V> {
 
             return true;
         } else {
-            let worst_item = heap.peek().unwrap();
+            let mut worst = heap.peek_mut().unwrap();
 
-            match item.cmp(&worst_item.0 .0) {
-                Ordering::Greater => {
-                    let mut worst_item_popped = heap.pop().unwrap();
-
-                    heap.push((Reverse(item), Arbitrary(callback())));
-
-                    if let Some(ties) = &mut self.ties {
-                        ties.clear();
-                    }
-
-                    if worst_item_popped.0 .0 == heap.peek().unwrap().0 .0 {
-                        std::mem::swap(&mut heap.peek_mut().unwrap().1, &mut worst_item_popped.1);
-
-                        if let Some(ties) = &mut self.ties {
-                            ties.push((worst_item_popped.0 .0, worst_item_popped.1 .0));
-                        }
-                    }
-
-                    return true;
-                }
+            match item.cmp(&worst.0 .0) {
                 Ordering::Equal => {
                     if let Some(ties) = &mut self.ties {
                         ties.push((item, callback()));
                         return true;
                     }
-
-                    return false;
                 }
-                _ => (),
+                Ordering::Greater => {
+                    let worst_item = std::mem::replace(&mut worst.0, Reverse(item));
+                    let worst_value = std::mem::replace(&mut worst.1, Arbitrary(callback()));
+
+                    drop(worst);
+
+                    if let Some(ties) = &mut self.ties {
+                        if worst_item.0 == self.heap.peek().unwrap().0 .0 {
+                            ties.push((worst_item.0, worst_value.0));
+                        } else {
+                            ties.clear();
+                        }
+                    }
+
+                    return true;
+                }
+                Ordering::Less => (),
             };
         }
 
@@ -225,17 +242,14 @@ impl<T: Ord, V> TopKHeapMapWithTies<T, V> {
             uninit[i].write((item, value));
         }
 
-        i = hl;
-
-        if let Some(ties) = self.ties {
-            for pair in ties {
-                uninit[i].write(pair);
-                i += 1;
-            }
+        unsafe {
+            items.set_len(hl);
         }
 
-        unsafe {
-            items.set_len(l);
+        if let Some(ties) = self.ties {
+            for t in ties {
+                items.push(t);
+            }
         }
 
         items
@@ -322,6 +336,21 @@ mod tests {
         assert_eq!(
             heap.clone().into_sorted_vec(),
             vec![(3, "four"), (2, "two"), (2, "three")]
+        );
+    }
+
+    #[test]
+    fn test_with_ties_cutoff() {
+        let mut heap = TopKHeapMapWithTies::new(2, true);
+
+        heap.push_with(2, || "two-a");
+        heap.push_with(2, || "two-b");
+        heap.push_with(2, || "two-c");
+        heap.push_with(3, || "three");
+
+        assert_eq!(
+            heap.into_sorted_vec(),
+            vec![(3, "three"), (2, "two-b"), (2, "two-c"), (2, "two-a"),]
         );
     }
 }
