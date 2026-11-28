@@ -1,5 +1,8 @@
 use std::cmp::Ordering;
 
+/// A generic wrapper implementing an "arbitrary" order where all values are
+/// equal. This is sometimes useful to let heaps etc. store a payload that should
+/// not have an impact on the ordering.
 #[derive(Clone, Debug)]
 #[repr(transparent)]
 pub struct Arbitrary<T>(pub T);

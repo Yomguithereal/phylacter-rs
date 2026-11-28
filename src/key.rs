@@ -1,3 +1,8 @@
+/// A comparable and hashable composite byte key that only
+/// allocates a single contiguous slice.
+///
+/// This can be thought of as an optimized [`Vec<Vec<u8>>`]
+/// hashmap key.
 #[derive(Clone, PartialEq, Eq, Hash, Default, Debug)]
 pub struct ByteKey {
     data: Vec<u8>,

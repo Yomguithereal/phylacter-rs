@@ -3,6 +3,7 @@ use std::collections::BinaryHeap;
 
 use crate::cmp::Arbitrary;
 
+/// A specialized heap, logically reversed, that can be used to store top k items.
 #[derive(Clone, Debug)]
 pub struct TopKHeapMap<T, V> {
     k: usize,

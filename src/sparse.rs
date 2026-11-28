@@ -1,6 +1,6 @@
 /// Implementation of data structures revolving around the concept of a
 /// "Sparse Set", as famously described here:
-/// https://research.swtch.com/sparse
+/// [https://research.swtch.com/sparse](https://research.swtch.com/sparse)
 pub struct SparseMap<T> {
     sparse: Vec<usize>,
     dense: Vec<usize>,

@@ -23,6 +23,9 @@ struct Pointers {
     tail: usize,
 }
 
+/// An implementation of a MultiMap that amortizes allocations by storing
+/// lists of values associated with a single key in linked lists backed by
+/// a single arena.
 #[derive(Debug, Clone)]
 pub struct LinkedMultiHashMap<K, V, S = RandomState> {
     map: HashMap<K, Pointers, S>,

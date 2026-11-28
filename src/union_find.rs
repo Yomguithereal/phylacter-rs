@@ -5,8 +5,9 @@
 /// track connected component sizes in number of nodes, which is usually more
 /// useful than tracking node "ranks".
 ///
-/// Ref: https://en.wikipedia.org/wiki/Disjoint-set_data_structure
+/// Ref: [https://en.wikipedia.org/wiki/Disjoint-set_data_structure](https://en.wikipedia.org/wiki/Disjoint-set_data_structure)
 
+/// A struct representing a single entry in a [`UnionFind`] disjoint set.
 #[derive(Debug, Clone)]
 pub struct UnionFindEntry {
     parent: usize,
@@ -25,6 +26,7 @@ impl UnionFindEntry {
     }
 }
 
+/// A disjoint set implementation using the famous Union-Find algorithm.
 #[derive(Debug, Default)]
 pub struct UnionFind {
     entries: Vec<UnionFindEntry>,
