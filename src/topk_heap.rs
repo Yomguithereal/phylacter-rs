@@ -42,11 +42,10 @@ impl<T: Ord, V> TopKHeapMap<T, V> {
 
             return true;
         } else {
-            let worst_item = heap.peek().unwrap();
+            let mut worst_item = heap.peek_mut().unwrap();
 
             if item > worst_item.0 .0 {
-                heap.pop();
-                heap.push((Reverse(item), Arbitrary(callback())));
+                *worst_item = (Reverse(item), Arbitrary(callback()));
                 return true;
             }
         }
