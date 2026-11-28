@@ -76,6 +76,22 @@ impl<'s, V> Iterator for GetIter<'s, V> {
 }
 
 impl<K: Eq + Hash, V, S: BuildHasher> LinkedMultiHashMap<K, V, S> {
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.map.is_empty()
+    }
+
+    #[inline]
+    pub fn keys_len(&self) -> usize {
+        self.map.len()
+    }
+
+    #[inline]
+    pub fn values_len(&self) -> usize {
+        self.nodes.len()
+    }
+
+    #[inline]
     pub fn reserve(&mut self, additional: usize) {
         self.map.reserve(additional);
     }
@@ -139,6 +155,10 @@ mod tests {
     fn test_linked_multi_hash_map() {
         let mut map = LinkedMultiHashMap::new();
 
+        assert!(map.is_empty());
+        assert_eq!(map.keys_len(), 0);
+        assert_eq!(map.values_len(), 0);
+
         map.insert("a", 1);
         map.insert("b", 1);
         map.insert("a", 2);
@@ -146,7 +166,9 @@ mod tests {
         map.insert("b", 2);
         map.insert("c", 1);
 
-        dbg!(&map);
+        assert!(!map.is_empty());
+        assert_eq!(map.keys_len(), 3);
+        assert_eq!(map.values_len(), 6);
 
         assert!(map.get_iter(&"d").is_none());
         assert_eq!(
