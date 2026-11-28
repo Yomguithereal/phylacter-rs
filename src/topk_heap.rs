@@ -91,6 +91,14 @@ impl<T: Ord, V> TopKHeapMap<T, V> {
 
         items
     }
+
+    pub fn merge(&mut self, other: Self) {
+        assert!(self.k == other.k);
+
+        for (Reverse(item), Arbitrary(value)) in other.heap {
+            self.push(item, value);
+        }
+    }
 }
 
 impl<T: Ord, V: Clone> TopKHeapMap<T, V> {
