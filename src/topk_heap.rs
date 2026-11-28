@@ -43,25 +43,6 @@ impl<T: Ord, V> TopKHeapMap<T, V> {
         self.heap.clear();
     }
 
-    pub fn push(&mut self, item: T, value: V) -> bool {
-        let heap = &mut self.heap;
-
-        if heap.len() < self.k {
-            heap.push((Reverse(item), Arbitrary(value)));
-
-            return true;
-        } else {
-            let mut worst = heap.peek_mut().unwrap();
-
-            if item > worst.0 .0 {
-                *worst = (Reverse(item), Arbitrary(value));
-                return true;
-            }
-        }
-
-        false
-    }
-
     pub fn push_with<F>(&mut self, item: T, callback: F) -> bool
     where
         F: FnOnce() -> V,
@@ -82,6 +63,11 @@ impl<T: Ord, V> TopKHeapMap<T, V> {
         }
 
         false
+    }
+
+    #[inline]
+    pub fn push(&mut self, item: T, value: V) -> bool {
+        self.push_with(item, || value)
     }
 
     pub fn into_sorted_vec(mut self) -> Vec<(T, V)> {
@@ -228,6 +214,11 @@ impl<T: Ord, V> TopKHeapMapWithTies<T, V> {
         false
     }
 
+    #[inline]
+    pub fn push(&mut self, item: T, value: V) -> bool {
+        self.push_with(item, || value)
+    }
+
     pub fn into_sorted_vec(mut self) -> Vec<(T, V)> {
         let l = self.len();
         let hl = self.heap.len();
@@ -253,6 +244,20 @@ impl<T: Ord, V> TopKHeapMapWithTies<T, V> {
         }
 
         items
+    }
+
+    pub fn merge(&mut self, other: Self) {
+        assert!(self.k == other.k && self.ties.is_some() == other.ties.is_some());
+
+        for (Reverse(item), Arbitrary(value)) in other.heap {
+            self.push(item, value);
+        }
+
+        if let Some(ties) = other.ties {
+            for (item, value) in ties {
+                self.push(item, value);
+            }
+        }
     }
 }
 
@@ -352,5 +357,34 @@ mod tests {
             heap.into_sorted_vec(),
             vec![(3, "three"), (2, "two-b"), (2, "two-c"), (2, "two-a"),]
         );
+    }
+
+    #[test]
+    fn test_merge_with_ties() {
+        let mut heap1 = TopKHeapMapWithTies::new(2, true);
+        heap1.push(2, "one");
+        heap1.push(3, "two");
+
+        let mut heap2 = TopKHeapMapWithTies::new(2, true);
+        heap2.push(2, "three");
+        heap2.push(2, "four");
+        heap2.push(2, "five");
+
+        heap1.merge(heap2);
+
+        assert_eq!(
+            heap1.clone().into_sorted_vec(),
+            vec![
+                (3, "two"),
+                (2, "one"),
+                (2, "three"),
+                (2, "four"),
+                (2, "five")
+            ]
+        );
+
+        heap1.push(4, "six");
+
+        assert_eq!(heap1.into_sorted_vec(), vec![(4, "six"), (3, "two")]);
     }
 }
