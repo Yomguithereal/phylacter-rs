@@ -29,3 +29,49 @@ impl<T> Ord for Arbitrary<T> {
         Ordering::Equal
     }
 }
+
+/// A generic wrapper that can reverse, or nor, the order implementation of the
+/// given value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[repr(transparent)]
+pub struct MaybeReverse<T: PartialEq + Eq + PartialOrd + Ord, const R: bool>(pub T);
+
+impl<T: PartialEq + Eq + PartialOrd + Ord, const R: bool> PartialOrd for MaybeReverse<T, R> {
+    #[inline(always)]
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl<T: PartialEq + Eq + PartialOrd + Ord, const R: bool> Ord for MaybeReverse<T, R> {
+    #[inline(always)]
+    fn cmp(&self, other: &Self) -> Ordering {
+        if R {
+            self.0.cmp(&other.0).reverse()
+        } else {
+            self.0.cmp(&other.0)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_arbitrary() {
+        assert_eq!(Arbitrary("one"), Arbitrary("two"));
+    }
+
+    #[test]
+    fn test_maybe_reversed() {
+        assert_eq!(
+            MaybeReverse::<_, false>(1).cmp(&MaybeReverse::<_, false>(2)),
+            Ordering::Less
+        );
+        assert_eq!(
+            MaybeReverse::<_, true>(1).cmp(&MaybeReverse::<_, true>(2)),
+            Ordering::Greater
+        );
+    }
+}
