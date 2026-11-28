@@ -12,6 +12,8 @@ pub struct TopKHeapMap<T, V> {
 impl<T: Ord, V> TopKHeapMap<T, V> {
     #[inline]
     pub fn new(k: usize) -> Self {
+        assert!(k > 0);
+
         Self {
             k,
             heap: BinaryHeap::with_capacity(k),
