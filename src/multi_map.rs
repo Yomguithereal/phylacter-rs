@@ -43,9 +43,16 @@ impl<K, V> LinkedMultiHashMap<K, V> {
         }
     }
 
-    pub fn with_capacity(capacity: usize) -> Self {
+    pub fn with_key_capacity(capacity: usize) -> Self {
         Self {
             map: HashMap::with_capacity(capacity),
+            nodes: Vec::with_capacity(capacity),
+        }
+    }
+
+    pub fn with_value_capacity(capacity: usize) -> Self {
+        Self {
+            map: HashMap::new(),
             nodes: Vec::with_capacity(capacity),
         }
     }
@@ -92,8 +99,18 @@ impl<K: Eq + Hash, V, S: BuildHasher> LinkedMultiHashMap<K, V, S> {
     }
 
     #[inline]
-    pub fn reserve(&mut self, additional: usize) {
+    pub fn reserve_keys(&mut self, additional: usize) {
         self.map.reserve(additional);
+    }
+
+    #[inline]
+    pub fn reserve_values(&mut self, additional: usize) {
+        self.nodes.reserve(additional);
+    }
+
+    #[inline]
+    pub fn reserve_values_exact(&mut self, additional: usize) {
+        self.nodes.reserve_exact(additional);
     }
 
     pub fn insert(&mut self, key: K, value: V) {
@@ -139,9 +156,16 @@ impl<K, V, S> LinkedMultiHashMap<K, V, S> {
         }
     }
 
-    pub fn with_capacity_and_hasher(capacity: usize, hash_builder: S) -> Self {
+    pub fn with_key_capacity_and_hasher(capacity: usize, hash_builder: S) -> Self {
         Self {
             map: HashMap::with_capacity_and_hasher(capacity, hash_builder),
+            nodes: Vec::with_capacity(capacity),
+        }
+    }
+
+    pub fn with_value_capacity_and_hashed(capacity: usize, hash_builder: S) -> Self {
+        Self {
+            map: HashMap::with_hasher(hash_builder),
             nodes: Vec::with_capacity(capacity),
         }
     }
