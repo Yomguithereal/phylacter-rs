@@ -68,17 +68,32 @@ impl<'s, V> Iterator for GetIter<'s, V> {
 
     #[inline]
     fn next(&mut self) -> Option<Self::Item> {
-        if let Some(i) = self.current.take() {
-            let node = &self.nodes[i];
+        let i = self.current.take()?;
+        let next = self.nodes.get(i)?.next;
+        self.current = next.map(|next_i| next_i.get() - 1);
 
-            if let Some(next_i) = node.next {
-                self.current = Some(next_i.get() - 1);
-            }
+        Some(&self.nodes[i].value)
+    }
+}
 
-            Some(&node.value)
-        } else {
-            None
-        }
+pub struct GetIterMut<'s, V> {
+    current: Option<usize>,
+    nodes: &'s mut [Node<V>],
+}
+
+impl<'s, V> Iterator for GetIterMut<'s, V> {
+    type Item = &'s mut V;
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        let i = self.current.take()?;
+        let next = self.nodes.get(i)?.next;
+        self.current = next.map(|next_i| next_i.get() - 1);
+
+        // The linked lists built by `insert` contain each node at most once, so a
+        // value yielded by an earlier call cannot alias this one. `GetIterMut`
+        // also exclusively borrows the slice for its entire lifetime.
+        unsafe { Some(&mut (*self.nodes.as_mut_ptr().add(i)).value) }
     }
 }
 
@@ -141,9 +156,21 @@ impl<K: Eq + Hash, V, S: BuildHasher> LinkedMultiHashMap<K, V, S> {
 
     #[inline]
     pub fn get_iter(&self, key: &K) -> Option<GetIter<'_, V>> {
-        self.map.get(key).map(|pointers| GetIter {
-            current: Some(pointers.head),
+        let current = self.map.get(key)?.head;
+
+        Some(GetIter {
+            current: Some(current),
             nodes: &self.nodes,
+        })
+    }
+
+    #[inline]
+    pub fn get_iter_mut(&mut self, key: &K) -> Option<GetIterMut<'_, V>> {
+        let current = self.map.get(key)?.head;
+
+        Some(GetIterMut {
+            current: Some(current),
+            nodes: &mut self.nodes,
         })
     }
 }
@@ -204,5 +231,13 @@ mod tests {
             vec![&1, &2]
         );
         assert_eq!(map.get_iter(&"c").unwrap().collect::<Vec<_>>(), vec![&1]);
+
+        for value in map.get_iter_mut(&"a").unwrap() {
+            *value *= 10;
+        }
+        assert_eq!(
+            map.get_iter(&"a").unwrap().collect::<Vec<_>>(),
+            vec![&10, &20, &30]
+        );
     }
 }
