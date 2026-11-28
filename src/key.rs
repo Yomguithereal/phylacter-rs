@@ -3,7 +3,7 @@
 ///
 /// This can be thought of as an optimized [`Vec<Vec<u8>>`]
 /// hashmap key.
-#[derive(Clone, PartialEq, Eq, Hash, Default, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Default, Debug, PartialOrd, Ord)]
 pub struct ByteKey {
     data: Vec<u8>,
 }
@@ -35,6 +35,33 @@ impl<T: AsRef<[u8]>> FromIterator<T> for ByteKey {
         let mut key = Self::new();
         key.extend(iter);
         key
+    }
+}
+
+#[cfg(feature = "serde")]
+mod serde {
+    use serde_core::{Deserialize, Serialize, Serializer};
+
+    use super::*;
+
+    impl Serialize for ByteKey {
+        fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+        where
+            S: Serializer,
+        {
+            self.data.serialize(serializer)
+        }
+    }
+
+    impl<'de> Deserialize<'de> for ByteKey {
+        fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+        where
+            D: serde_core::Deserializer<'de>,
+        {
+            let data = <Vec<u8>>::deserialize(deserializer)?;
+
+            Ok(Self { data })
+        }
     }
 }
 

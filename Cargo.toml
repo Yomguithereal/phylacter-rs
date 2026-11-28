@@ -32,5 +32,10 @@ name = "phylacter"
 test = true
 doctest = false
 
+[features]
+default = []
+serde = ["dep:serde_core"]
+
 [dependencies]
 indexmap = "2.13.1"
+serde_core = { version = "1", optional = true }
