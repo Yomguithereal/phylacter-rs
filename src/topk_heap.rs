@@ -157,6 +157,10 @@ impl<T: Ord, V> TopKHeapMapWithTies<T, V> {
     #[inline]
     pub fn clear(&mut self) {
         self.heap.clear();
+
+        if let Some(ties) = &mut self.ties {
+            ties.clear();
+        }
     }
 
     pub fn push_with<F>(&mut self, item: T, callback: F) -> bool
