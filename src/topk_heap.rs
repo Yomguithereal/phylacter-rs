@@ -31,6 +31,25 @@ impl<T: Ord, V> TopKHeapMap<T, V> {
         self.heap.clear();
     }
 
+    pub fn push(&mut self, item: T, value: V) -> bool {
+        let heap = &mut self.heap;
+
+        if heap.len() < self.k {
+            heap.push((Reverse(item), Arbitrary(value)));
+
+            return true;
+        } else {
+            let mut worst_item = heap.peek_mut().unwrap();
+
+            if item > worst_item.0 .0 {
+                *worst_item = (Reverse(item), Arbitrary(value));
+                return true;
+            }
+        }
+
+        false
+    }
+
     pub fn push_with<F>(&mut self, item: T, callback: F) -> bool
     where
         F: FnOnce() -> V,
@@ -74,12 +93,47 @@ impl<T: Ord, V> TopKHeapMap<T, V> {
     }
 }
 
+impl<T: Ord, V: Clone> TopKHeapMap<T, V> {
+    pub fn push_and_clone_into(&mut self, item: T, value: &V) -> bool {
+        let heap = &mut self.heap;
+
+        if heap.len() < self.k {
+            heap.push((Reverse(item), Arbitrary(value.clone())));
+
+            return true;
+        } else {
+            let mut worst_item = heap.peek_mut().unwrap();
+
+            if item > worst_item.0 .0 {
+                worst_item.0 = Reverse(item);
+                value.clone_into(&mut worst_item.1 .0);
+                return true;
+            }
+        }
+
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn test_topk_heap_map() {
+    fn test_push() {
+        let mut heap = TopKHeapMap::new(2);
+        heap.push(1, "one");
+        heap.push(2, "two");
+        heap.push(3, "three");
+
+        assert_eq!(
+            heap.clone().into_sorted_vec(),
+            vec![(3, "three"), (2, "two")]
+        );
+    }
+
+    #[test]
+    fn test_push_with() {
         let mut heap = TopKHeapMap::new(2);
         heap.push_with(1, || "one");
         heap.push_with(2, || "two");
@@ -88,6 +142,19 @@ mod tests {
         assert_eq!(
             heap.clone().into_sorted_vec(),
             vec![(3, "three"), (2, "two")]
+        );
+    }
+
+    #[test]
+    fn test_push_and_clone_into() {
+        let mut heap = TopKHeapMap::<usize, String>::new(2);
+        heap.push_and_clone_into(1, &"one".to_string());
+        heap.push_and_clone_into(2, &"two".to_string());
+        heap.push_and_clone_into(3, &"three".to_string());
+
+        assert_eq!(
+            heap.clone().into_sorted_vec(),
+            vec![(3, "three".to_string()), (2, "two".to_string())]
         );
     }
 }
