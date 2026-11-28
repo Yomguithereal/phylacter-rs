@@ -1,11 +1,11 @@
-/// Implementation of a Disjoint Set or Union Find data structure to keep track
-/// of connected components in a graph.
-///
-/// I use union by size here, not by rank, because it means you can very easily
-/// track connected component sizes in number of nodes, which is usually more
-/// useful than tracking node "ranks".
-///
-/// Ref: [https://en.wikipedia.org/wiki/Disjoint-set_data_structure](https://en.wikipedia.org/wiki/Disjoint-set_data_structure)
+// Implementation of a Disjoint Set or Union Find data structure to keep track
+// of connected components in a graph.
+//
+// I use union by size here, not by rank, because it means you can very easily
+// track connected component sizes in number of nodes, which is usually more
+// useful than tracking node "ranks".
+//
+// Ref: [https://en.wikipedia.org/wiki/Disjoint-set_data_structure](https://en.wikipedia.org/wiki/Disjoint-set_data_structure)
 
 /// A struct representing a single entry in a [`UnionFind`] disjoint set.
 #[derive(Debug, Clone)]

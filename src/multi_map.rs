@@ -61,6 +61,29 @@ impl<K, V> LinkedMultiHashMap<K, V> {
     }
 }
 
+impl<K, V, S> LinkedMultiHashMap<K, V, S> {
+    pub fn with_hasher(hash_builder: S) -> Self {
+        Self {
+            map: HashMap::with_hasher(hash_builder),
+            nodes: Vec::new(),
+        }
+    }
+
+    pub fn with_key_capacity_and_hasher(capacity: usize, hash_builder: S) -> Self {
+        Self {
+            map: HashMap::with_capacity_and_hasher(capacity, hash_builder),
+            nodes: Vec::with_capacity(capacity),
+        }
+    }
+
+    pub fn with_value_capacity_and_hashed(capacity: usize, hash_builder: S) -> Self {
+        Self {
+            map: HashMap::with_hasher(hash_builder),
+            nodes: Vec::with_capacity(capacity),
+        }
+    }
+}
+
 pub struct GetIter<'s, V> {
     current: Option<usize>,
     nodes: &'s Vec<Node<V>>,
@@ -175,29 +198,6 @@ impl<K: Eq + Hash, V, S: BuildHasher> LinkedMultiHashMap<K, V, S> {
             current: Some(current),
             nodes: &mut self.nodes,
         })
-    }
-}
-
-impl<K, V, S> LinkedMultiHashMap<K, V, S> {
-    pub fn with_hasher(hash_builder: S) -> Self {
-        Self {
-            map: HashMap::with_hasher(hash_builder),
-            nodes: Vec::new(),
-        }
-    }
-
-    pub fn with_key_capacity_and_hasher(capacity: usize, hash_builder: S) -> Self {
-        Self {
-            map: HashMap::with_capacity_and_hasher(capacity, hash_builder),
-            nodes: Vec::with_capacity(capacity),
-        }
-    }
-
-    pub fn with_value_capacity_and_hashed(capacity: usize, hash_builder: S) -> Self {
-        Self {
-            map: HashMap::with_hasher(hash_builder),
-            nodes: Vec::with_capacity(capacity),
-        }
     }
 }
 
