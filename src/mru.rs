@@ -29,19 +29,22 @@ impl<K, V> OccupiedEntry<'_, K, V> {
             Indexed(inner) => inner.get_mut(),
         }
     }
+
+    #[inline(always)]
+    pub fn index(&self) -> usize {
+        use OccupiedEntryKind::*;
+
+        match &self.kind {
+            Regular(inner) => inner.index(),
+            Indexed(inner) => inner.index(),
+        }
+    }
 }
 
 impl<K, V> Drop for OccupiedEntry<'_, K, V> {
     #[inline(always)]
     fn drop(&mut self) {
-        use OccupiedEntryKind::*;
-
-        let i = match &self.kind {
-            Regular(inner) => inner.index(),
-            Indexed(inner) => inner.index(),
-        };
-
-        *self.mru_index = Some(i);
+        *self.mru_index = Some(self.index());
     }
 }
 
@@ -110,6 +113,16 @@ impl<K, V, S> MRUIndexMap<K, V, S> {
 }
 
 impl<K: Eq + Hash, V, S: BuildHasher> MRUIndexMap<K, V, S> {
+    #[inline(always)]
+    pub fn len(&self) -> usize {
+        self.inner.len()
+    }
+
+    #[inline(always)]
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+
     // TODO: possibility to pass key by ref if implements Clone
     pub fn entry(&mut self, key: K) -> Entry<'_, K, V> {
         if let Some(i) = self.mru_index {
@@ -141,15 +154,20 @@ impl<K: Eq + Hash, V, S: BuildHasher> MRUIndexMap<K, V, S> {
         let (i, previous_value) = self.inner.insert_full(key, value);
         self.mru_index = Some(i);
         previous_value
-
-        // TODO: must use the entry system
     }
 
-    // pub fn insert_with<F>(&mut self, key: K, callback: F) -> &mut V
-    // where
-    //     F: FnOnce() -> V,
-    // {
-    // }
+    pub fn insert_with<F>(&mut self, key: K, callback: F) -> &mut V
+    where
+        F: FnOnce() -> V,
+    {
+        if let Entry::Vacant(entry) = self.entry(key) {
+            entry.insert(callback());
+        }
+
+        let i = self.mru_index.unwrap();
+
+        &mut self.inner.as_mut_slice()[i]
+    }
 
     #[inline(always)]
     pub fn get(&self, key: &K) -> Option<&V> {
