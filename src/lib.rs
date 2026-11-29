@@ -10,7 +10,7 @@ pub use key::ByteKey;
 pub use mru::MRUIndexMap;
 pub use multi_map::LinkedMultiHashMap;
 pub use sparse::SparseMap;
-pub use topk_heap::{TopKHeapMap, TopKHeapMapWithTies};
+pub use topk_heap::{TopKHeap, TopKHeapMap, TopKHeapMapWithTies};
 pub use union_find::{UnionFind, UnionFindEntry};
 
 pub mod mru_map {

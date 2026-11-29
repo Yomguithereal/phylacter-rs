@@ -3,7 +3,120 @@ use std::collections::BinaryHeap;
 
 use crate::cmp::Arbitrary;
 
-/// A specialized heap, logically reversed, that can be used to store top k items.
+/// A specialized heap scoring items and logically reversed so it that can be
+/// used to find top k items in a stream efficiently
+///
+/// Note that item order is unstable.
+#[derive(Clone, Debug)]
+pub struct TopKHeap<T> {
+    k: usize,
+    heap: BinaryHeap<Reverse<T>>,
+}
+
+impl<T: Ord> TopKHeap<T> {
+    #[inline]
+    pub fn new(k: usize) -> Self {
+        assert!(k > 0);
+
+        Self {
+            k,
+            heap: BinaryHeap::with_capacity(k),
+        }
+    }
+
+    #[inline(always)]
+    pub fn k(&self) -> usize {
+        self.k
+    }
+
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.heap.len()
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.heap.is_empty()
+    }
+
+    #[inline]
+    pub fn clear(&mut self) {
+        self.heap.clear();
+    }
+
+    #[inline]
+    pub fn push(&mut self, item: T) -> bool {
+        let heap = &mut self.heap;
+
+        if heap.len() < self.k {
+            heap.push(Reverse(item));
+
+            return true;
+        } else {
+            let mut worst = heap.peek_mut().unwrap();
+
+            if item > worst.0 {
+                *worst = Reverse(item);
+                return true;
+            }
+        }
+
+        false
+    }
+
+    pub fn into_sorted_vec(mut self) -> Vec<T> {
+        let l = self.heap.len();
+
+        let mut items = Vec::with_capacity(l);
+        let uninit = items.spare_capacity_mut();
+
+        let mut i: usize = l;
+
+        while let Some(Reverse(item)) = self.heap.pop() {
+            i -= 1;
+            uninit[i].write(item);
+        }
+
+        unsafe {
+            items.set_len(l);
+        }
+
+        items
+    }
+
+    pub fn merge(&mut self, other: Self) {
+        assert!(self.k == other.k);
+
+        for Reverse(item) in other.heap {
+            self.push(item);
+        }
+    }
+}
+
+impl<T: Ord + Clone> TopKHeap<T> {
+    pub fn push_and_clone_into(&mut self, item: &T) -> bool {
+        let heap = &mut self.heap;
+
+        if heap.len() < self.k {
+            heap.push(Reverse(item.clone()));
+
+            return true;
+        } else {
+            let mut worst = heap.peek_mut().unwrap();
+
+            if item > &worst.0 {
+                item.clone_into(&mut worst.0);
+                return true;
+            }
+        }
+
+        false
+    }
+}
+
+/// A specialized heap scoring items associated with an arbitrary payload and
+/// logically reversed so it that can be used to find top k items in a stream
+/// efficiently
 ///
 /// Note that item order is unstable.
 #[derive(Clone, Debug)]
@@ -121,8 +234,9 @@ impl<T: Ord, V: Clone> TopKHeapMap<T, V> {
     }
 }
 
-/// A specialized heap, logically reversed, that can be used to store top k items,
-/// while optionally keeping track of ties for last.
+/// A specialized heap scoring items associated with an arbitrary payload and
+/// logically reversed so it that can be used to find top k items in a stream
+/// efficiently, all while optionally keeping track of items tied for last position.
 ///
 /// This heap tracks ties in a separate allocation rather than in the heap directly
 /// to avoid a O(n * log n) worst case.
@@ -259,6 +373,13 @@ impl<T: Ord, V> TopKHeapMapWithTies<T, V> {
             }
         }
     }
+
+    #[inline(always)]
+    pub fn pop(&mut self) -> Option<(T, V)> {
+        self.heap
+            .pop()
+            .map(|(Reverse(item), Arbitrary(value))| (item, value))
+    }
 }
 
 #[cfg(test)]
@@ -266,7 +387,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_push() {
+    fn test_topkheap_push() {
+        let mut heap = TopKHeap::new(2);
+        heap.push(1);
+        heap.push(2);
+        heap.push(3);
+
+        assert_eq!(heap.clone().into_sorted_vec(), vec![3, 2]);
+    }
+
+    #[test]
+    fn test_topkheap_push_and_clone_into() {
+        let mut heap: TopKHeap<String> = TopKHeap::new(2);
+        heap.push_and_clone_into(&"ccc".to_string());
+        heap.push_and_clone_into(&"bbb".to_string());
+        heap.push_and_clone_into(&"aaa".to_string());
+
+        assert_eq!(
+            heap.clone().into_sorted_vec(),
+            vec!["ccc".to_string(), "bbb".to_string()]
+        );
+    }
+
+    #[test]
+    fn test_topkheapmap_push() {
         let mut heap = TopKHeapMap::new(2);
         heap.push(1, "one");
         heap.push(2, "two");
@@ -279,7 +423,7 @@ mod tests {
     }
 
     #[test]
-    fn test_push_with() {
+    fn test_topkheapmap_push_with() {
         let mut heap = TopKHeapMap::new(2);
         heap.push_with(1, || "one");
         heap.push_with(2, || "two");
@@ -292,7 +436,7 @@ mod tests {
     }
 
     #[test]
-    fn test_push_and_clone_into() {
+    fn test_topkheapmap_push_and_clone_into() {
         let mut heap = TopKHeapMap::<usize, String>::new(2);
         heap.push_and_clone_into(1, &"one".to_string());
         heap.push_and_clone_into(2, &"two".to_string());
@@ -305,7 +449,7 @@ mod tests {
     }
 
     #[test]
-    fn test_with_ties() {
+    fn test_topkheapmap_with_ties() {
         let mut heap = TopKHeapMapWithTies::new(2, true);
         heap.push_with(1, || "one");
         heap.push_with(2, || "two");
@@ -331,7 +475,7 @@ mod tests {
     }
 
     #[test]
-    fn test_with_ties_special_order() {
+    fn test_topkheapmap_with_ties_special_order() {
         let mut heap = TopKHeapMapWithTies::new(2, true);
         heap.push_with(1, || "one");
         heap.push_with(2, || "two");
@@ -345,7 +489,7 @@ mod tests {
     }
 
     #[test]
-    fn test_with_ties_cutoff() {
+    fn test_topkheapmap_with_ties_cutoff() {
         let mut heap = TopKHeapMapWithTies::new(2, true);
 
         heap.push_with(2, || "two-a");
@@ -360,7 +504,7 @@ mod tests {
     }
 
     #[test]
-    fn test_merge_with_ties() {
+    fn test_topkheapmap_merge_with_ties() {
         let mut heap1 = TopKHeapMapWithTies::new(2, true);
         heap1.push(2, "one");
         heap1.push(3, "two");
