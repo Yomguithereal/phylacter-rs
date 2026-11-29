@@ -3,6 +3,8 @@
 ///
 /// This can be thought of as an optimized [`Vec<Vec<u8>>`]
 /// hashmap key.
+///
+/// It is only safe for fields whose size does not overflow a [`u32`].
 #[derive(Clone, PartialEq, Eq, Hash, Default, Debug, PartialOrd, Ord)]
 pub struct ByteKey {
     data: Vec<u8>,
@@ -15,14 +17,26 @@ impl ByteKey {
 
     #[inline]
     pub fn push_field<T: AsRef<[u8]>>(&mut self, field: T) {
-        self.data.extend_from_slice(field.as_ref());
-        self.data.push(b'\0');
+        // We are using length-prefix encoding
+        let bytes = field.as_ref();
+        self.data
+            .extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+        self.data.extend_from_slice(bytes);
     }
 }
 
 impl<T: AsRef<[u8]>> Extend<T> for ByteKey {
     #[inline]
     fn extend<I: IntoIterator<Item = T>>(&mut self, iter: I) {
+        let iter = iter.into_iter();
+        let size_hint = iter.size_hint();
+
+        let fields = size_hint.1.unwrap_or(size_hint.0);
+
+        // We reserve at least the number of bytes required for the length
+        // prefix and 8 bytes for field data itself.
+        self.data.reserve(fields * 4 + fields * 8);
+
         for x in iter {
             self.push_field(x.as_ref());
         }

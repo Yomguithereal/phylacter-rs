@@ -141,7 +141,15 @@ impl<K: Eq + Hash, V, S: BuildHasher> MRUIndexMap<K, V, S> {
         let (i, previous_value) = self.inner.insert_full(key, value);
         self.mru_index = Some(i);
         previous_value
+
+        // TODO: must use the entry system
     }
+
+    // pub fn insert_with<F>(&mut self, key: K, callback: F) -> &mut V
+    // where
+    //     F: FnOnce() -> V,
+    // {
+    // }
 
     #[inline(always)]
     pub fn get(&self, key: &K) -> Option<&V> {
