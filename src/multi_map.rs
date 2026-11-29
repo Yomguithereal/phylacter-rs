@@ -199,6 +199,11 @@ impl<K: Eq + Hash, V, S: BuildHasher> LinkedMultiHashMap<K, V, S> {
             nodes: &mut self.nodes,
         })
     }
+
+    #[inline]
+    pub fn values(&self) -> impl Iterator<Item = &V> {
+        self.nodes.iter().map(|node| &node.value)
+    }
 }
 
 #[cfg(test)]
