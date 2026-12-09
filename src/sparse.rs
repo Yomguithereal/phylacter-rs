@@ -110,6 +110,15 @@ impl SparseQueueSet {
         }
     }
 
+    pub fn full(items: usize) -> Self {
+        Self {
+            sparse: (0..items).collect(),
+            dense: (0..items).collect(),
+            head: 0,
+            len: items,
+        }
+    }
+
     #[inline]
     pub fn push_back(&mut self, index: usize) -> bool {
         if self.contains(index) {
@@ -195,5 +204,14 @@ mod tests {
 
         assert!(queue.push_back(2));
         assert_eq!(queue.pop_front(), Some(2));
+    }
+
+    #[test]
+    fn test_sparse_queue_set_full() {
+        let mut queue = SparseQueueSet::full(4);
+
+        assert_eq!(queue.pop_front(), Some(0));
+        assert!(!queue.push_back(2));
+        assert_eq!(queue.pop_front(), Some(1));
     }
 }
