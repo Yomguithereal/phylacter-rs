@@ -1,14 +1,16 @@
 pub mod cmp;
+mod contiguous_range_set;
 mod key;
-mod levenshtein;
+// mod levenshtein;
 mod mru;
 mod multi_map;
 mod sparse;
 mod topk_heap;
 mod union_find;
 
+pub use contiguous_range_set::ContiguousRangeSet;
 pub use key::ByteKey;
-pub use levenshtein::DamLevLte1Map;
+// pub use levenshtein::DamLevLte1Map;
 pub use mru::MRUIndexMap;
 pub use multi_map::LinkedMultiHashMap;
 pub use sparse::SparseMap;
