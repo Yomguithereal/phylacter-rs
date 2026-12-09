@@ -10,11 +10,11 @@ pub struct SparseMap<V: Default + Copy> {
 }
 
 impl<V: Default + Copy> SparseMap<V> {
-    pub fn with_capacity(capacity: usize) -> Self {
+    pub fn new(items: usize) -> Self {
         Self {
-            sparse: vec![0; capacity],
-            dense: vec![0; capacity],
-            values: (0..capacity).map(|_| Default::default()).collect(),
+            sparse: vec![0; items],
+            dense: vec![0; items],
+            values: (0..items).map(|_| Default::default()).collect(),
             len: 0,
         }
     }
@@ -98,7 +98,7 @@ mod tests {
 
     #[test]
     fn test_basics() {
-        let mut map = SparseMap::<&str>::with_capacity(3);
+        let mut map = SparseMap::<&str>::new(3);
 
         assert_eq!(map.contains(0), false);
 
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn test_update() {
-        let mut map = SparseMap::<f64>::with_capacity(3);
+        let mut map = SparseMap::<f64>::new(3);
 
         map.update(2, |weight| *weight += 2.0);
 
