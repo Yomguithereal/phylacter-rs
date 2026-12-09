@@ -42,11 +42,11 @@ impl<V: Default + Copy> SparseMap<V> {
         self.len += 1;
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (usize, &V)> {
+    pub fn iter(&self) -> impl Iterator<Item = (usize, V)> + '_ {
         self.dense
             .iter()
             .copied()
-            .zip(self.values.iter())
+            .zip(self.values.iter().copied())
             .take(self.len)
     }
 }
@@ -64,6 +64,6 @@ mod tests {
         map.insert(1, "one");
 
         assert_eq!(map.contains(1), true);
-        assert_eq!(map.iter().collect::<Vec<_>>(), vec![(1, &"one")]);
+        assert_eq!(map.iter().collect::<Vec<_>>(), vec![(1, "one")]);
     }
 }
