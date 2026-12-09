@@ -31,8 +31,8 @@ impl<V: Default + Copy> SparseMap<V> {
     }
 
     pub fn insert(&mut self, index: usize, value: V) {
-        if self.contains(index) {
-            self.values[index] = value;
+        if let Some(current_value) = self.get_mut(index) {
+            *current_value = value;
             return;
         }
 
@@ -42,6 +42,47 @@ impl<V: Default + Copy> SparseMap<V> {
         self.len += 1;
     }
 
+    pub fn update<F>(&mut self, index: usize, callback: F)
+    where
+        F: FnOnce(&mut V),
+    {
+        if let Some(current_value) = self.get_mut(index) {
+            callback(current_value);
+            return;
+        }
+
+        let mut value = Default::default();
+        callback(&mut value);
+
+        self.dense[self.len] = index;
+        self.sparse[index] = self.len;
+        self.values[self.len] = value;
+        self.len += 1;
+    }
+
+    #[inline]
+    fn get_mut(&mut self, index: usize) -> Option<&mut V> {
+        let dense_index = self.sparse[index];
+
+        if dense_index < self.len && self.dense[dense_index] == index {
+            Some(&mut self.values[dense_index])
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    pub fn get(&self, index: usize) -> Option<V> {
+        let dense_index = self.sparse[index];
+
+        if dense_index < self.len && self.dense[dense_index] == index {
+            Some(self.values[dense_index])
+        } else {
+            None
+        }
+    }
+
+    #[inline]
     pub fn iter(&self) -> impl Iterator<Item = (usize, V)> + '_ {
         self.dense
             .iter()
@@ -65,5 +106,20 @@ mod tests {
 
         assert_eq!(map.contains(1), true);
         assert_eq!(map.iter().collect::<Vec<_>>(), vec![(1, "one")]);
+        assert_eq!(map.get(2), None);
+        assert_eq!(map.get(1), Some("one"));
+    }
+
+    #[test]
+    fn test_update() {
+        let mut map = SparseMap::<f64>::with_capacity(3);
+
+        map.update(2, |weight| *weight += 2.0);
+
+        assert_eq!(map.iter().collect::<Vec<_>>(), vec![(2, 2.0)]);
+
+        map.update(2, |weight| *weight += 5.0);
+
+        assert_eq!(map.get(2), Some(7.0));
     }
 }
