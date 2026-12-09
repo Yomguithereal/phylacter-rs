@@ -1,39 +1,35 @@
 /// Implementation of data structures revolving around the concept of a
 /// "Sparse Set", as famously described here:
 /// [https://research.swtch.com/sparse](https://research.swtch.com/sparse)
-pub struct SparseMap<V> {
+#[derive(Debug)]
+pub struct SparseMap<V: Default + Copy> {
     sparse: Vec<usize>,
     dense: Vec<usize>,
-    len: usize,
     values: Vec<V>,
+    len: usize,
 }
 
-// TODO: force Copy?
-
-impl<V> SparseMap<V> {
+impl<V: Default + Copy> SparseMap<V> {
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             sparse: vec![0; capacity],
             dense: vec![0; capacity],
+            values: (0..capacity).map(|_| Default::default()).collect(),
             len: 0,
-            values: Vec::with_capacity(capacity),
         }
     }
 
-    // Only `O(1)` if `T` is not [`Drop`], nor heap-allocated.
-    // NOTE: we could have a version of this method that does not clear memory.
-    #[inline]
+    #[inline(always)]
     pub fn clear(&mut self) {
         self.len = 0;
-        self.values.clear();
     }
 
     #[inline(always)]
     pub fn contains(&self, index: usize) -> bool {
-        index < self.len && self.dense[self.sparse[index]] == index
+        let dense_index = self.sparse[index];
+        dense_index < self.len && self.dense[dense_index] == index
     }
 
-    // TODO: this will panic if we are out-of-bounds
     pub fn insert(&mut self, index: usize, value: V) {
         if self.contains(index) {
             self.values[index] = value;
