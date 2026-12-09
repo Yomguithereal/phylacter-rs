@@ -92,6 +92,61 @@ impl<V: Default + Copy> SparseMap<V> {
     }
 }
 
+#[derive(Debug)]
+pub struct SparseQueueSet {
+    sparse: Vec<usize>,
+    dense: Vec<usize>,
+    head: usize,
+    len: usize,
+}
+
+impl SparseQueueSet {
+    pub fn new(items: usize) -> Self {
+        Self {
+            sparse: vec![0; items],
+            dense: vec![0; items],
+            head: 0,
+            len: 0,
+        }
+    }
+
+    #[inline]
+    pub fn push_back(&mut self, index: usize) -> bool {
+        if self.contains(index) {
+            return false;
+        }
+
+        let dense_index = (self.head + self.len) % self.dense.len();
+        self.dense[dense_index] = index;
+        self.sparse[index] = dense_index;
+        self.len += 1;
+
+        true
+    }
+
+    #[inline]
+    pub fn pop_front(&mut self) -> Option<usize> {
+        if self.len == 0 {
+            return None;
+        }
+
+        let index = self.dense[self.head];
+        self.head = (self.head + 1) % self.dense.len();
+        self.len -= 1;
+
+        Some(index)
+    }
+
+    #[inline]
+    fn contains(&self, index: usize) -> bool {
+        let dense_index = self.sparse[index];
+
+        self.len != 0
+            && self.dense[dense_index] == index
+            && (dense_index + self.dense.len() - self.head) % self.dense.len() < self.len
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,5 +176,24 @@ mod tests {
         map.update(2, |weight| *weight += 5.0);
 
         assert_eq!(map.get(2), Some(7.0));
+    }
+
+    #[test]
+    fn test_sparse_queue_set() {
+        let mut queue = SparseQueueSet::new(4);
+
+        assert_eq!(queue.pop_front(), None);
+        assert!(queue.push_back(2));
+        assert!(queue.push_back(0));
+        assert!(!queue.push_back(2));
+
+        assert_eq!(queue.pop_front(), Some(2));
+        assert!(queue.push_back(3));
+        assert_eq!(queue.pop_front(), Some(0));
+        assert_eq!(queue.pop_front(), Some(3));
+        assert_eq!(queue.pop_front(), None);
+
+        assert!(queue.push_back(2));
+        assert_eq!(queue.pop_front(), Some(2));
     }
 }

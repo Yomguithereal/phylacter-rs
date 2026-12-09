@@ -13,7 +13,7 @@ pub use key::ByteKey;
 // pub use levenshtein::DamLevLte1Map;
 pub use mru::MRUIndexMap;
 pub use multi_map::LinkedMultiHashMap;
-pub use sparse::SparseMap;
+pub use sparse::{SparseMap, SparseQueueSet};
 pub use topk_heap::{TopKHeap, TopKHeapMap, TopKHeapMapWithTies};
 pub use union_find::{UnionFind, UnionFindEntry};
 
